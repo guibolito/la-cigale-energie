@@ -136,3 +136,4 @@ a.card{display:block;text-decoration:none}a.card:hover{border-color:var(--accent
 .grille li{align-items:center;padding:11px 16px}.dots{transform:none;margin-top:6px}
 .gn small{margin-top:1px}
 @media(max-width:600px){.dots{display:none}.gn{flex:1}.grille li{padding:10px 14px}.gp{align-self:center}}
+.grille li{align-items:center}.dots{margin-top:0;transform:translateY(2px)}
