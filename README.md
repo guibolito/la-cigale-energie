@@ -1,5 +1,9 @@
 # La Cigale Énergie — site web
 
+**Depuis le 12/12/2026 : site « nettoyage et entretien de climatisation ».** Les pages sont des fichiers HTML statiques dans `public/` (accueil, nettoyage, entretien, 9 pages ville, conseils, mentions légales, confidentialité) ; seul `src/pages/api/devis.ts` reste en Astro (envoi des demandes). L'ancien site complet (installation, dépannage, calculateur) est conservé dans la branche `ancien-site`.
+
+(Description de l'ancien site ci-dessous.)
+
 Site vitrine (Astro + Tailwind) : accueil, page climatisation, formulaire de devis, mentions légales, confidentialité.
 
 ## Modifier le site (le plus simple : avec Claude Code)

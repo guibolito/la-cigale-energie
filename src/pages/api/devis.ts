@@ -37,14 +37,14 @@ export const POST: APIRoute = async ({ request }) => {
   const commune = v('commune', 100);
   const besoin = v('besoin', 40);
   if (!nom || !/^[+0-9 .()-]{8,}$/.test(telephone) || !commune || !besoin || !d.consentement) return json({ ok: false }, 422);
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ ok: false }, 422);
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ ok: false }, 422);
 
   if (!env.RESEND_API_KEY || !env.DEVIS_TO_EMAIL) return json({ ok: false, error: 'config' }, 500);
 
   const rows: [string, string][] = [
     ['Nom', nom],
     ['Téléphone', telephone],
-    ['Email', email],
+    ['Email', email || '—'],
     ['Commune', commune],
     ['Profil', profils[v('demandeur', 40)] ?? v('demandeur', 40)],
     ['Besoin', besoin],
@@ -60,7 +60,7 @@ export const POST: APIRoute = async ({ request }) => {
     body: JSON.stringify({
       from: env.DEVIS_FROM_EMAIL || 'La Cigale Énergie <onboarding@resend.dev>',
       to: [env.DEVIS_TO_EMAIL],
-      reply_to: email,
+      ...(email ? { reply_to: email } : {}),
       subject: `Demande de devis – ${besoin} – ${commune}`,
       html,
     }),
