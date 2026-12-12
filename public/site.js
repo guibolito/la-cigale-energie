@@ -1,6 +1,21 @@
 (function(){
 var b=document.querySelector('.menu-b'),m=document.querySelector('.mnav');
 if(b&&m)b.addEventListener('click',function(){var o=m.classList.toggle('open');b.setAttribute('aria-expanded',o)});
+
+(function(){
+var c=document.getElementById('calc');if(!c)return;
+var tot=document.getElementById('calc-total'),f=c.querySelectorAll('input[name=forfait]'),o=c.querySelectorAll('input[name=opt]'),last='';
+function calc(){
+ var r=c.querySelector('input[name=forfait]:checked');if(!r)return;
+ var i=+r.dataset.int,e=+r.dataset.ext,t=+r.value,parts=[r.dataset.n];
+ o.forEach(function(x){var on=x.checked;var k=x.dataset.k;var q=k==='antibact'?i:e;x.disabled=(q===0);if(q===0&&on){x.checked=false;on=false}
+  if(on){t+=(+x.value)*q;parts.push(x.dataset.n)}});
+ tot.textContent=t;last='Estimation du site : '+parts.join(' + ')+' = '+t+' € TTC.';
+}
+[].forEach.call(f,function(x){x.addEventListener('change',calc)});[].forEach.call(o,function(x){x.addEventListener('change',calc)});calc();
+var go=document.getElementById('calc-go');
+if(go)go.addEventListener('click',function(){var m=document.querySelector('#devis-form textarea[name=message]');if(m&&!m.value)m.value=last});
+})();
 var f=document.querySelector('form.f');if(!f)return;
 var msg=f.querySelector('.msg');
 f.addEventListener('submit',function(e){
