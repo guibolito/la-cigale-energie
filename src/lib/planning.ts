@@ -117,33 +117,64 @@ function parseIcalDate(line: string): { date: string; min: number | null } | nul
   return { date: `${m[1]}-${m[2]}-${m[3]}`, min: +m[4] * 60 + +m[5] };
 }
 
-async function lireAgenda(): Promise<Map<string, Occ[]>> {
+const JOURS: Record<string, number> = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
+const diffJours = (a: string, b: string) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 86400000);
+
+// Renvoie null si l'agenda n'est pas branché ou illisible : dans ce cas on ne propose AUCUN créneau.
+async function lireAgenda(fen: string[]): Promise<Map<string, Occ[]> | null> {
   const url = (cfEnv as any).GCAL_ICAL_URL as string | undefined;
+  if (!url) return null;
   const out = new Map<string, Occ[]>();
-  if (!url) return out;
+  const add = (d: string, a: number, b: number) => { if (b > a) { const x = out.get(d) || []; x.push([a, b]); out.set(d, x); } };
   try {
-    const r = await fetch(url, { cf: { cacheTtl: 120 } } as any);
-    if (!r.ok) return out;
-    const txt = (await r.text()).replace(/\r?\n[ \t]/g, '');
-    for (const ev of txt.split('BEGIN:VEVENT').slice(1)) {
+    const r = await fetch(url, { cf: { cacheTtl: 60 } } as any);
+    if (!r.ok) return null;
+    const txt = await r.text();
+    if (!txt.includes('BEGIN:VCALENDAR')) return null;
+    for (const ev of txt.replace(/\r?\n[ \t]/g, '').split('BEGIN:VEVENT').slice(1)) {
       const body = ev.split('END:VEVENT')[0];
       if (/STATUS:CANCELLED/.test(body) || /TRANSP:TRANSPARENT/.test(body)) continue;
       const l = body.split(/\r?\n/);
       const s = parseIcalDate(l.find((x) => x.startsWith('DTSTART')) || '');
-      const e = parseIcalDate(l.find((x) => x.startsWith('DTEND')) || '') || s;
+      let e = parseIcalDate(l.find((x) => x.startsWith('DTEND')) || '') || s;
       if (!s || !e) continue;
-      let d = s.date;
-      for (let i = 0; i < 40; i++) {
-        const deb = d === s.date && s.min !== null ? s.min : 0;
-        const fin = d === e.date && e.min !== null ? e.min : 24 * 60;
-        if (d === e.date && e.min === null && s.min === null) break; // fin de journée entière exclue
-        if (fin > deb) { const a = out.get(d) || []; a.push([deb, fin]); out.set(d, a); }
-        if (d >= e.date) break;
-        d = addDays(d, 1);
+      const rr = (l.find((x) => x.startsWith('RRULE:')) || '').slice(6);
+      const ex = new Set<string>();
+      for (const x of l.filter((y) => y.startsWith('EXDATE'))) for (const v of x.slice(x.indexOf(':') + 1).split(',')) { const m = v.match(/^(\d{4})(\d{2})(\d{2})/); if (m) ex.add(`${m[1]}-${m[2]}-${m[3]}`); }
+      const span = Math.max(0, diffJours(s.date, e.date));
+      const place = (jour: string) => {
+        // pose l'évènement qui commence le jour `jour` (sur une ou plusieurs journées)
+        for (let k = 0; k <= span; k++) {
+          const d = addDays(jour, k);
+          const deb = k === 0 && s.min !== null ? s.min : 0;
+          const fin = k === span && e!.min !== null ? e!.min : 24 * 60;
+          if (k === span && span > 0 && e!.min === null) break; // fin exclusive des journées entières
+          if (k === span && span === 0 && e!.min === null && s.min === null) add(d, 0, 24 * 60);
+          else add(d, deb, fin);
+        }
+      };
+      if (!rr) { place(s.date); continue; }
+      const P = Object.fromEntries(rr.split(';').map((x) => x.split('='))) as Record<string, string>;
+      const itv = Math.max(1, +(P.INTERVAL || 1));
+      const until = P.UNTIL ? `${P.UNTIL.slice(0, 4)}-${P.UNTIL.slice(4, 6)}-${P.UNTIL.slice(6, 8)}` : '9999-12-31';
+      const by = P.BYDAY ? P.BYDAY.split(',').map((x) => JOURS[x.slice(-2)]) : [dow(s.date)];
+      for (const d of fen) {
+        const back = d; // jour de début candidat
+        if (back < s.date || back > until || ex.has(back)) continue;
+        const n = diffJours(s.date, back);
+        let ok = false;
+        if (P.FREQ === 'DAILY') ok = n % itv === 0;
+        else if (P.FREQ === 'WEEKLY') ok = Math.floor((n + ((dow(s.date) + 6) % 7)) / 7) % itv === 0 && by.includes(dow(back));
+        else if (P.FREQ === 'MONTHLY') { const dm = +back.slice(8), sm = +s.date.slice(8); const mm = (+back.slice(0, 4) - +s.date.slice(0, 4)) * 12 + +back.slice(5, 7) - +s.date.slice(5, 7); ok = dm === sm && mm % itv === 0; }
+        else if (P.FREQ === 'YEARLY') ok = back.slice(5) === s.date.slice(5) && (+back.slice(0, 4) - +s.date.slice(0, 4)) % itv === 0;
+        if (ok) place(back);
       }
+      // évènements pluri-jours récurrents : on regarde aussi les jours de début juste avant la fenêtre
     }
-  } catch {}
-  return out;
+    return out;
+  } catch {
+    return null;
+  }
 }
 
 export async function creneaux(large: number) {
@@ -151,7 +182,8 @@ export async function creneaux(large: number) {
   const premier = addDays(now.date, PREAVIS_JOURS);
   const jours: string[] = [];
   for (let i = 0; i < HORIZON_JOURS; i++) jours.push(addDays(premier, i));
-  const [res, ag] = await Promise.all([lireReservations(jours), lireAgenda()]);
+  const [res, ag] = await Promise.all([lireReservations(jours), lireAgenda(jours)]);
+  if (!ag) return { jours: [], journeeEntiere: false, tropLong: false, agendaOk: false };
   const fer = new Set<string>([...feries(+premier.slice(0, 4)), ...feries(+premier.slice(0, 4) + 1)]);
   const out: { date: string; label: string; heures: string[] }[] = [];
   const journeeEntiere = large > Math.max(...TRANCHES.map(([a, b]) => b - a));
@@ -169,7 +201,7 @@ export async function creneaux(large: number) {
     }
     if (heures.length) out.push({ date: d, label: labelJour(d), heures });
   }
-  return { jours: out, journeeEntiere, tropLong: large > MAX_JOURNEE };
+  return { jours: out, journeeEntiere, tropLong: large > MAX_JOURNEE, agendaOk: true };
 }
 
 export function fenetre(large: number, heure: string) {

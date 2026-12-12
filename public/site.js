@@ -32,6 +32,7 @@ function loadSlots(){
  $('#rc2').textContent=recap;
  post('/api/creneaux',basket()).then(function(j){
   if(!j.ok){$('#msg2').innerHTML='Les créneaux ne sont pas disponibles pour le moment. <a href="#devis">Demandez un devis</a>, nous vous rappelons.';return}
+  if(j.agendaOk===false){$('#msg2').textContent='La réservation en ligne du créneau n’est pas disponible pour le moment. Laissez vos coordonnées : nous vous rappelons sous 24 h ouvrées pour fixer le jour.';$('#to3').disabled=false;return}
   if(j.tropLong){$('#msg2').innerHTML='Cette intervention demande plusieurs jours : <a href="#devis">demandez un devis</a>, nous planifions avec vous.';return}
   $('#dur').textContent='Durée prévue sur place : environ '+j.dureeLabel+(j.journeeEntiere?' (journée complète)':'')+'. Nous prévoyons large pour travailler sans précipitation.';
   if(!j.jours.length){$('#msg2').innerHTML='Plus de créneau libre ces prochaines semaines. <a href="#devis">Demandez un devis</a>, nous vous proposons une date.';return}
@@ -43,7 +44,7 @@ function loadSlots(){
  }).catch(function(){$('#msg2').innerHTML='Connexion impossible. <a href="#devis">Demandez un devis</a>.'});
 }
 $('#calc-go').addEventListener('click',function(){if(!total)return;show(2);loadSlots()});
-$('#to3').addEventListener('click',function(){var d=$('.day.on');$('#rc3').textContent=recap+' · '+(d?d.textContent:'')+' à '+heure.replace(':','h');show(3)});
+$('#to3').addEventListener('click',function(){var d=$('.day.on');$('#rc3').textContent=recap+(d&&heure?' · '+d.textContent+' à '+heure.replace(':','h'):' · date à convenir');show(3)});
 var form=$('#resa-form');
 form.addEventListener('submit',function(e){e.preventDefault();var m=$('#msg3');m.textContent='';
  var fd=new FormData(form),o={};fd.forEach(function(v,k){o[k]=v});
@@ -52,7 +53,7 @@ form.addEventListener('submit',function(e){e.preventDefault();var m=$('#msg3');m
  var btn=$('#send');btn.disabled=true;btn.textContent='Envoi…';
  var body=basket();for(var k in o)body[k]=o[k];body.consentement=true;body.date=date;body.heure=heure;
  post('/api/reserver',body).then(function(j){btn.disabled=false;btn.textContent='Envoyer ma demande';
-  if(j.ok){$('#done-t').textContent='Créneau demandé : '+j.quand+'. Total estimé : '+f(j.total)+' € TTC. Référence '+j.ref+'.';show(4);return}
+  if(j.ok){$('#done-t').textContent=(date?'Créneau demandé : '+j.quand+'. ':'')+'Total estimé : '+f(j.total)+' € TTC. Référence '+j.ref+'.';show(4);return}
   if(j._s===409){show(2);loadSlots();$('#msg2').textContent='Ce créneau vient d’être pris. Choisissez-en un autre.';return}
   m.innerHTML='Envoi impossible. Appelez-nous au <a href="tel:+33699058834">06 99 05 88 34</a> ou écrivez-nous sur WhatsApp.'
  }).catch(function(){btn.disabled=false;btn.textContent='Envoyer ma demande';m.innerHTML='Connexion impossible. Appelez-nous au <a href="tel:+33699058834">06 99 05 88 34</a>.'})});

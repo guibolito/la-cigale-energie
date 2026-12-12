@@ -174,3 +174,11 @@ a[href^="tel"]{color:inherit}
 .cta-final h2{color:#fff;margin:0 0 6px}.cta-final p{color:#c9d6dc;margin:0;font-size:18px}
 .cta-final .cc{display:flex;gap:10px;flex-wrap:wrap}.cta-final .btn-ghost{color:#fff}
 .cta-final h2,.price h2,.hero h1{text-wrap:balance}
+
+.checks{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:10px;grid-template-columns:1fr}@media(min-width:700px){.checks{grid-template-columns:1fr 1fr}}
+.checks li{position:relative;padding:12px 14px 12px 38px;background:#fff;border:1px solid var(--line);font:600 16px Barlow,sans-serif}
+.checks li:before{content:"";position:absolute;left:14px;top:18px;width:9px;height:9px;background:var(--accent);transform:rotate(45deg)}
+.btn-ghost-d{border-color:var(--ink);color:var(--ink);background:transparent}
+.media .vid{width:100%;max-height:560px;background:#000;display:block;margin-top:14px;border:1px solid var(--ink)}
+.gal{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}@media(min-width:800px){.gal{grid-template-columns:repeat(3,1fr)}}
+.gal img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;border:1px solid var(--line)}
