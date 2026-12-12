@@ -186,3 +186,18 @@ a[href^="tel"]{color:inherit}
 .ba{margin:0;border:1px solid rgba(255,255,255,.25);background:#000}.ba img{display:block;width:100%;height:auto}
 .ba figcaption{padding:9px 12px;font:500 13.5px Barlow,sans-serif;color:#c9d6dc;background:rgba(0,0,0,.35)}
 .ac:has(.ba){padding:0;border:0;background:none;display:block}
+.menu-b{color:var(--ink);display:grid;place-items:center;padding:0}
+@media(max-width:700px){
+ .hm{display:none}
+ .hero{padding-block:28px 24px}
+ .eyebrow{font-size:12px;letter-spacing:1.3px;margin-bottom:10px}
+ .hero h1{font-size:clamp(38px,11vw,48px);line-height:1;margin:0 0 12px}
+ .hero .lead{font-size:17px;line-height:1.45;margin:0 0 16px}
+ .hero .cta{display:grid;grid-template-columns:1fr;gap:8px}
+ .hero .cta .btn{justify-content:center;padding:13px 16px}
+ .hero .cta .btn-ghost{padding:10px 16px;font-size:16px}
+ .hero .proof{display:none}
+ .hero .ac{margin-top:18px}
+ .ba figcaption{display:none}
+ .strip .wrap>div{padding:14px 12px}.strip b{font-size:28px}
+}
