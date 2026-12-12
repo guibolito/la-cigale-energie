@@ -135,3 +135,4 @@ a.card{display:block;text-decoration:none}a.card:hover{border-color:var(--accent
 .calc .other{text-align:center;color:var(--muted);font:400 13px Barlow,sans-serif;margin:8px 0 0;text-transform:none}
 .grille li{align-items:center;padding:11px 16px}.dots{transform:none;margin-top:6px}
 .gn small{margin-top:1px}
+@media(max-width:600px){.dots{display:none}.gn{flex:1}.grille li{padding:10px 14px}.gp{align-self:center}}
