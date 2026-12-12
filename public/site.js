@@ -4,17 +4,28 @@ if(b&&m)b.addEventListener('click',function(){var o=m.classList.toggle('open');b
 
 (function(){
 var c=document.getElementById('calc');if(!c)return;
-var tot=document.getElementById('calc-total'),f=c.querySelectorAll('input[name=forfait]'),o=c.querySelectorAll('input[name=opt]'),last='';
+var steps=[].slice.call(c.querySelectorAll('.qty')),chk=[].slice.call(c.querySelectorAll('.chk input')),mode='one',last='';
+var tot=document.getElementById('calc-total'),lines=document.getElementById('calc-lines'),est=document.getElementById('calc-est'),md=document.getElementById('calc-mode');
+var q={};steps.forEach(function(s){q[s.dataset.k]=s.dataset.k==='mono'?1:0;});
+function f(n){return n.toLocaleString('fr-FR')}
 function calc(){
- var r=c.querySelector('input[name=forfait]:checked');if(!r)return;
- var i=+r.dataset.int,e=+r.dataset.ext,t=+r.value,parts=[r.dataset.n];
- o.forEach(function(x){var on=x.checked;var k=x.dataset.k;var q=k==='antibact'?i:e;x.disabled=(q===0);if(q===0&&on){x.checked=false;on=false}
-  if(on){t+=(+x.value)*q;parts.push(x.dataset.n)}});
- tot.textContent=t;last='Estimation du site : '+parts.join(' + ')+' = '+t+' € TTC.';
+ var t=0,ni=0,ne=0,sp=false,L=[],parts=[];
+ steps.forEach(function(s){var k=s.dataset.k,n=q[k];s.querySelector('output').textContent=n;s.querySelector('.m').disabled=!n;
+  if(!n)return;var p=+s.dataset.p*n;t+=p;ni+=(+s.dataset.i)*n;ne+=(+s.dataset.e)*n;if(k==='spe')sp=true;
+  L.push([n+' × '+s.dataset.n,p+' €']);parts.push(n+' '+s.dataset.n);});
+ chk.forEach(function(x){var k=x.dataset.k,n=k==='antibact'?ni:ne;if(k==='acces'||k==='hp')n=ne;x.disabled=!n&&!x.checked&&false;
+  if(x.checked&&n){var p=(+x.dataset.p)*n;t+=p;L.push([x.dataset.n+' × '+n,'+ '+p+' €']);parts.push(x.dataset.n)}});
+ if(mode==='year'&&t){var r=Math.round(t*0.1);t-=r;L.push(['Contrat annuel −10 %','− '+r+' €']);parts.push('contrat annuel')}
+ tot.textContent=f(t);md.textContent=mode==='year'?'par an':'ponctuel';est.hidden=!sp;
+ lines.innerHTML='';L.forEach(function(l){var li=document.createElement('li');li.innerHTML='<span></span><span></span>';li.children[0].textContent=l[0];li.children[1].textContent=l[1];lines.appendChild(li)});
+ last=t?'Estimation du site : '+parts.join(', ')+' = '+t+' € TTC'+(sp?' (à partir de)':'')+'.':'';
 }
-[].forEach.call(f,function(x){x.addEventListener('change',calc)});[].forEach.call(o,function(x){x.addEventListener('change',calc)});calc();
+steps.forEach(function(s){var k=s.dataset.k;s.querySelector('.pl').addEventListener('click',function(){q[k]=Math.min(9,q[k]+1);calc()});s.querySelector('.m').addEventListener('click',function(){q[k]=Math.max(0,q[k]-1);calc()})});
+chk.forEach(function(x){x.addEventListener('change',calc)});
+[].forEach.call(c.querySelectorAll('.seg button'),function(b){b.addEventListener('click',function(){mode=b.dataset.mode;[].forEach.call(c.querySelectorAll('.seg button'),function(o){o.classList.toggle('on',o===b)});calc()})});
+calc();
 var go=document.getElementById('calc-go');
-if(go)go.addEventListener('click',function(){var m=document.querySelector('#devis-form textarea[name=message]');if(m&&!m.value)m.value=last});
+if(go)go.addEventListener('click',function(){var m=document.querySelector('#devis-form textarea[name=message]');if(m&&last)m.value=last});
 })();
 var f=document.querySelector('form.f');if(!f)return;
 var msg=f.querySelector('.msg');
