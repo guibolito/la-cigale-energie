@@ -1,4 +1,5 @@
 // Devis PDF au format « La Cigale Gestion » (mêmes couleurs, même mise en page que l'appli).
+import { CGV } from './cgv';
 import { PDFDocument, StandardFonts, rgb, PDFFont, PDFPage } from 'pdf-lib';
 
 export type DevisData = {
@@ -87,7 +88,22 @@ export async function devisPdf(d: DevisData): Promise<Uint8Array> {
   bloc('Conditions de paiement', d.conditions);
   bloc('Délai d’exécution', d.delai);
   if (d.notes) bloc('Notes', d.notes);
-  bloc('Bon pour accord', 'Le client écrit « Bon pour accord », puis date et signe, ou confirme par réponse à l’e-mail d’envoi ou par téléphone.\n\nDate : ……………………          Signature :\n\n\n');
+  bloc('Bon pour accord', 'Le client reconnaît avoir pris connaissance des conditions générales de vente (pages suivantes) et les accepte. Il écrit « Bon pour accord », puis date et signe, ou confirme par réponse à l’e-mail d’envoi ou par téléphone.\n\nDate : ……………………          Signature :\n\n\n');
+
+  // Conditions générales de vente (mêmes pages que dans l'appli)
+  page = pdf.addPage([595.28, 841.89]); y = 20;
+  txt('CONDITIONS GÉNÉRALES DE VENTE', M, y, 13, bold, INK); y += 6;
+  wrap(`« L’Entreprise » désigne La Cigale Énergie ; « le client » désigne le signataire du devis ${d.numero}.`, reg, 8, W - 2 * M).forEach((l) => { txt(l, M, y, 8, reg, GREY); y += 3.6; });
+  y += 4;
+  for (const p of CGV.split('\n')) {
+    if (!p.trim()) continue;
+    const h = p.startsWith('## '); const t = h ? p.slice(3) : p; const f = h ? bold : reg, sz = h ? 8.6 : 7.8, lh = h ? 4.2 : 3.5;
+    const ls = wrap(t, f, sz, W - 2 * M);
+    if (y + (h ? ls.length * lh + 11 : ls.length * lh) > 284) { page = pdf.addPage([595.28, 841.89]); y = 20; }
+    if (h) y += 1.5;
+    ls.forEach((l) => { txt(l, M, y, sz, f, h ? INK : col(50, 65, 80)); y += lh; });
+    y += h ? 0.8 : 1.6;
+  }
 
   // pied de page
   const pages = pdf.getPages();
