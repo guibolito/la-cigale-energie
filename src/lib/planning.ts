@@ -144,7 +144,7 @@ async function lireAgenda(fen: string[]): Promise<Map<string, Occ[]> | null> {
     if (!txt.includes('BEGIN:VCALENDAR')) return null;
     for (const ev of txt.replace(/\r?\n[ \t]/g, '').split('BEGIN:VEVENT').slice(1)) {
       const body = ev.split('END:VEVENT')[0];
-      if (/STATUS:CANCELLED/.test(body) || /TRANSP:TRANSPARENT/.test(body)) continue;
+      if (/STATUS:CANCELLED/.test(body)) continue; // tout évènement bloque, même marqué « disponible »
       const l = body.split(/\r?\n/);
       const s = parseIcalDate(l.find((x) => x.startsWith('DTSTART')) || '');
       let e = parseIcalDate(l.find((x) => x.startsWith('DTEND')) || '') || s;
