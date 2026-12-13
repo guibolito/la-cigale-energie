@@ -4,7 +4,7 @@
   "compatibility_flags": ["nodejs_compat"],
   "main": "@astrojs/cloudflare/entrypoints/server",
   "assets": { "binding": "ASSETS" },
-  "vars": { "DEVIS_TO_EMAIL": "lacigale.energie@gmail.com" },
+  "vars": { "DEVIS_TO_EMAIL": "lacigale.energie@gmail.com", "DEVIS_FROM_EMAIL": "La Cigale Énergie <contact@lacigaleenergie.fr>" },
   "kv_namespaces": [{ "binding": "BOOKINGS" }],
   "observability": { "enabled": true }
 }
