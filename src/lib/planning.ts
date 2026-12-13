@@ -12,10 +12,9 @@ export const KITS: Record<string, { nom: string; prix: number; duree: number; in
   spe: { nom: 'Gainable / cassette / console', prix: 100, duree: 120, int: 1, ext: 0 },
 };
 export const OPTIONS: Record<string, { nom: string; prix: number; par: 'int' | 'ext'; duree: number }> = {
-  antibact: { nom: 'Traitement antibactérien', prix: 15, par: 'int', duree: 10 },
-  hp: { nom: 'Nettoyage haute pression', prix: 20, par: 'ext', duree: 15 },
-  acces: { nom: 'Accès difficile', prix: 30, par: 'ext', duree: 20 },
+  anticorr: { nom: 'Protection anticorrosion du groupe (bord de mer)', prix: 35, par: 'ext', duree: 15 },
 };
+export const PASSAGE2 = { nom: '2e passage à l’automne (−40 %)', taux: 0.6 }; // facturé à 60 % du nettoyage de base, planifié plus tard
 // Tranches d'intervention (minutes depuis minuit), du lundi au vendredi
 export const TRANCHES: [number, number][] = [[8 * 60 + 30, 12 * 60 + 30], [14 * 60, 18 * 60]];
 export const PAS = 30; // pas entre deux horaires proposés
@@ -37,20 +36,22 @@ export function lirePanier(b: any): Panier | null {
   if (!n) return null;
   const o: Record<string, boolean> = {};
   for (const k of Object.keys(OPTIONS)) if (b?.o?.[k]) o[k] = true;
+  if (b?.o?.passage2) o.passage2 = true;
   return { q, o, mode: b?.mode === 'year' ? 'year' : 'one' };
 }
 
 export function calcul(p: Panier) {
-  let prix = 0, duree = 0, ni = 0, ne = 0, sp = false;
+  let prix = 0, base = 0, duree = 0, ni = 0, ne = 0, sp = false;
   const lignes: [string, number][] = [];
   for (const [k, n] of Object.entries(p.q)) {
     const t = KITS[k];
-    prix += t.prix * n; duree += t.duree * n; ni += t.int * n; ne += t.ext * n;
+    prix += t.prix * n; base += t.prix * n; duree += t.duree * n; ni += t.int * n; ne += t.ext * n;
     if (k === 'spe') sp = true;
     lignes.push([`${n} × ${t.nom}`, t.prix * n]);
   }
   for (const k of Object.keys(p.o)) {
     const op = OPTIONS[k];
+    if (!op) continue;
     const c = op.par === 'int' ? ni : ne;
     if (!c) continue;
     prix += op.prix * c; duree += op.duree * c;
@@ -60,6 +61,11 @@ export function calcul(p: Panier) {
     const r = Math.round(prix * 0.1);
     prix -= r;
     lignes.push(['Contrat annuel −10 %', -r]);
+  }
+  if (p.o.passage2 && base) {
+    const x = Math.round(base * PASSAGE2.taux);
+    prix += x;
+    lignes.push([PASSAGE2.nom + ' – à planifier plus tard', x]);
   }
   const large = Math.ceil((duree * MARGE + MARGE_FIXE) / 30) * 30;
   return { prix, duree, large, lignes, aPartirDe: sp };

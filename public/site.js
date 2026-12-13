@@ -10,11 +10,15 @@ qs.forEach(function(s){q[s.dataset.k]=s.dataset.k==='mono'?1:0});
 var date='',heure='',total=0,recap='',opts={};
 function f(n){return n.toLocaleString('fr-FR')}
 function calc(){
- var t=0,ni=0,ne=0,sp=false,L=[],parts=[];opts={};
+ var t=0,base=0,ni=0,ne=0,sp=false,L=[],parts=[];opts={};
  qs.forEach(function(s){var k=s.dataset.k,n=q[k];s.querySelector('output').textContent=n;s.querySelector('.m').disabled=!n;
-  if(!n)return;var p=+s.dataset.p*n;t+=p;ni+=(+s.dataset.i)*n;ne+=(+s.dataset.e)*n;if(k==='spe')sp=true;L.push([n+' × '+s.dataset.n,p+' €']);parts.push(n+' '+s.dataset.n)});
- chk.forEach(function(x){var k=x.dataset.k,n=k==='antibact'?ni:ne;if(x.checked&&n){opts[k]=true;var p=(+x.dataset.p)*n;t+=p;L.push([x.dataset.n+' × '+n,'+ '+p+' €']);parts.push(x.dataset.n)}});
+  if(!n)return;var p=+s.dataset.p*n;t+=p;base+=p;ni+=(+s.dataset.i)*n;ne+=(+s.dataset.e)*n;if(k==='spe')sp=true;L.push([n+' × '+s.dataset.n,p+' €']);parts.push(n+' '+s.dataset.n)});
+ var p2=0;
+ chk.forEach(function(x){var k=x.dataset.k;if(!x.checked)return;
+  if(k==='anticorr'&&ne){opts[k]=true;var p=(+x.dataset.p)*ne;t+=p;L.push([x.dataset.n+' × '+ne,'+ '+p+' €']);parts.push('anticorrosion')}
+  if(k==='passage2'&&base){opts[k]=true;p2=Math.round(base*0.6);L.push(['2e passage à l’automne (−40 %)','+ '+p2+' €']);parts.push('2e passage à l’automne')}});
  if(mode==='year'&&t){var r=Math.round(t*0.1);t-=r;L.push(['Contrat annuel −10 %','− '+r+' €']);parts.push('contrat annuel')}
+ t+=p2;
  total=t;tot.textContent=f(t);md.textContent=mode==='year'?'par an':'ponctuel';est.hidden=!sp;
  lines.innerHTML='';L.forEach(function(l){var li=document.createElement('li');li.innerHTML='<span></span><span></span>';li.children[0].textContent=l[0];li.children[1].textContent=l[1];lines.appendChild(li)});
  recap=parts.join(' · ')+' — '+f(t)+' € TTC'+(sp?' (à partir de)':'');
