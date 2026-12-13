@@ -6,6 +6,7 @@
 //                              (par défaut : onboarding@resend.dev, pour les tests)
 import type { APIRoute } from 'astro';
 import { env as cfEnv } from 'cloudflare:workers';
+import { limiter } from '../../lib/planning';
 
 export const prerender = false;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -19,6 +20,7 @@ const json = (body: object, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 export const POST: APIRoute = async ({ request }) => {
+  if (!(await limiter(request.headers.get('CF-Connecting-IP') || ''))) return new Response(JSON.stringify({ ok: false }), { status: 429, headers: { 'Content-Type': 'application/json' } });
   const env = cfEnv as unknown as Record<string, string | undefined>;
   let d: Record<string, string>;
   try {

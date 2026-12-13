@@ -1,7 +1,7 @@
 // Enregistre une demande de réservation (devis + créneau) et prévient La Cigale par e-mail (Resend).
 import type { APIRoute } from 'astro';
 import { env as cfEnv } from 'cloudflare:workers';
-import { lirePanier, calcul, creneaux, fenetre, enregistrer, labelLong, fmtDuree, hmFmt } from '../../lib/planning';
+import { lirePanier, calcul, creneaux, fenetre, enregistrer, labelLong, fmtDuree, hmFmt, limiter } from '../../lib/planning';
 
 export const prerender = false;
 const json = (b: object, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
@@ -9,11 +9,14 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const b64 = (s: string) => { const u = new TextEncoder().encode(s); let t = ''; u.forEach((x) => (t += String.fromCharCode(x))); return btoa(t); };
 const icsDt = (d: string, m: number) => `${d.replace(/-/g, '')}T${String(Math.floor(m / 60)).padStart(2, '0')}${String(m % 60).padStart(2, '0')}00`;
 
-export const POST: APIRoute = async ({ request }) => {
+export const POST: APIRoute = async ({ request, clientAddress }) => {
   const env = cfEnv as unknown as Record<string, string | undefined>;
   let d: any;
   try { d = await request.json(); } catch { return json({ ok: false }, 400); }
   if (d.site_web) return json({ ok: true });
+  let ip = request.headers.get('CF-Connecting-IP') || '';
+  try { ip = ip || clientAddress; } catch {}
+  if (!(await limiter(ip))) return json({ ok: false, error: 'trop' }, 429);
   const v = (k: string, max = 300) => String(d[k] ?? '').trim().slice(0, max);
   const nom = v('nom', 100), tel = v('telephone', 30), email = v('email', 120), commune = v('commune', 100), adresse = v('adresse', 200), message = v('message', 1500);
   const date = v('date', 10), heure = v('heure', 5);

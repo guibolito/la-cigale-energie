@@ -101,7 +101,12 @@ async function lireReservations(dates: string[]): Promise<Map<string, Occ[]>> {
   const m = new Map<string, Occ[]>();
   if (!kv) return m;
   await Promise.all(dates.map(async (d) => {
-    try { const v = (await kv.get(`d:${d}`, 'json')) as { s: number; e: number }[] | null; if (v) m.set(d, v.map((x) => [x.s, x.e] as Occ)); } catch {}
+    try {
+      // Une demande non reportée dans votre agenda se libère seule au bout de 48 h.
+      const v = (await kv.get(`d:${d}`, 'json')) as { s: number; e: number; t?: number }[] | null;
+      const ok = (v || []).filter((x) => !x.t || Date.now() - x.t < 48 * 3600 * 1000);
+      if (ok.length) m.set(d, ok.map((x) => [x.s, x.e] as Occ));
+    } catch {}
   }));
   return m;
 }
@@ -222,8 +227,19 @@ export async function enregistrer(date: string, s: number, e: number, ref: strin
   if (!kv) return false;
   const k = `d:${date}`;
   const cur = ((await kv.get(k, 'json')) as any[] | null) || [];
-  cur.push({ s, e, ref });
-  await kv.put(k, JSON.stringify(cur), { expirationTtl: 60 * 60 * 24 * 90 });
+  cur.push({ s, e, ref, t: Date.now() });
+  await kv.put(k, JSON.stringify(cur), { expirationTtl: 60 * 60 * 24 * 7 });
   return true;
 }
 export const hmFmt = hm;
+
+// Limite anti-abus : 4 demandes par heure et par adresse IP.
+export async function limiter(ip: string) {
+  const kv = (cfEnv as any).BOOKINGS as KVNamespace | undefined;
+  if (!kv || !ip) return true;
+  const k = `rl:${ip}:${new Date().toISOString().slice(0, 13)}`;
+  const n = Number((await kv.get(k)) || 0);
+  if (n >= 4) return false;
+  await kv.put(k, String(n + 1), { expirationTtl: 3700 });
+  return true;
+}
