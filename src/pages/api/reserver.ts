@@ -42,7 +42,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
   const annuel = p.mode === 'year';
   const remise = Math.abs(c.lignes.filter(([l]) => /^Contrat 2 ans/.test(l)).reduce((t, [, x]) => t + x, 0));
   const today = new Date().toISOString().slice(0, 10);
-  const numero = `D-${today.replace(/-/g, '')}-${ref}`;
+  const numero = `DEV-WEB-${ref}`;
   const valide = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10).split('-').reverse().join('/');
   const jma = (x: string) => x.split('-').reverse().join('/');
   const siret = env.SIRET ? `SIRET ${esc(env.SIRET)}` : '';
@@ -61,11 +61,18 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
 <p>Bon pour accord : répondez « Bon pour accord » à ce message ou confirmez par téléphone. Merci de votre confiance.</p></div>`;
   const conditions = 'Prix indicatifs selon l’installation et l’accès, confirmés avant l’intervention. Le rendez-vous est confirmé par téléphone. Règlement à l’issue de l’intervention, sur facture. Contrat conclu à distance : droit de rétractation de 14 jours, sauf prestation exécutée avant ce délai à votre demande.';
   const clauseTxt = annuel ? `Vous vous engagez sur 2 nettoyages complets : celui-ci, puis un second à la même période l’an prochain, chacun à -10 % (prix du jour confirmé avant le passage). Aucun renouvellement automatique. Si vous arrêtez avant le second nettoyage, la remise du premier (${remise} €) est facturée.` : undefined;
+  const details = [
+    avecCreneau ? `Intervention prévue le ${quand}, durée estimée ${fmtDuree(c.large)}` : 'Date d’intervention à convenir par téléphone',
+    `Unités intérieures : ${marque}`, 'Nettoyage complet : filtres, unité intérieure, bac à condensats, groupe extérieur',
+    ...(annuel ? ['Contrat 2 ans : 2 nettoyages complets (celui-ci puis un second à la même période l’an prochain), chacun à -10 %'] : []),
+  ];
   let pdfAtt: { filename: string; content: string }[] = [];
   try {
     const bytes = await devisPdf({ numero, emis: jma(today), valide, siret: env.SIRET, nom, adresse: `${adresse ? adresse + ', ' : ''}${commune}`, tel, email, marque,
-      prestation: `Nettoyage complet de climatisation (${avecCreneau ? `intervention prévue le ${quand}, durée estimée ${fmtDuree(c.large)}` : 'date à convenir par téléphone'}).`,
-      lignes: c.lignes as [string, number][], total: c.prix, aPartirDe: !!c.aPartirDe, clause: clauseTxt, conditions });
+      objet: `Nettoyage de climatisation – ${commune}`, details, lignes: c.lignes as [string, number][], total: c.prix, aPartirDe: !!c.aPartirDe,
+      delai: avecCreneau ? `Intervention prévue le ${quand}, à confirmer par téléphone.` : 'À convenir par téléphone.',
+      notes: [clauseTxt, 'Prix indicatifs selon l’installation et l’accès, confirmés avant l’intervention. Contrat conclu à distance : droit de rétractation de 14 jours, sauf prestation exécutée avant ce délai à votre demande.'].filter(Boolean).join('\n'),
+      conditions: 'Règlement à l’issue de l’intervention, sur facture. Paiement par virement, chèque ou espèces.', mentions: 'TVA non applicable, art. 293 B du CGI · La Cigale Énergie · 06 99 05 88 34 · lacigale.energie@gmail.com' });
     pdfAtt = [{ filename: `Devis-${numero}.pdf`, content: b64b(bytes) }];
   } catch (err) { console.error('PDF', err); }
   const aFaire = `<div style="font-family:Arial,sans-serif;font-size:14px;margin-bottom:22px;padding:12px;border:2px solid #f0b400;background:#fff8e1;max-width:640px"><b>À FAIRE (Nouvelle demande – ${esc(quand)})</b><ol style="margin:8px 0 0 18px;padding:0"><li>Appeler ${esc(nom)} au ${esc(tel)} pour confirmer${avecCreneau ? ' le créneau' : ' la date'}.</li>${avecCreneau ? '<li>Ouvrir la pièce jointe rdv-cigale.ics pour l’ajouter à l’agenda (sinon le créneau se libère seul au bout de 48 h).</li>' : ''}${annuel ? '<li>Contrat 2 ans : l’évènement « 2e nettoyage » est dans le fichier .ics, à replanifier l’an prochain.</li>' : ''}<li>Après l’intervention : établir la facture avec ton modèle de facture Word.</li></ol><p style="margin:8px 0 0">Référence ${ref}${message ? ' · Message du client : ' + esc(message) : ''}</p></div>`;
