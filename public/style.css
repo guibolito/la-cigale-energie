@@ -203,3 +203,5 @@ a[href^="tel"]{color:inherit}
 }
 .msg.warn{background:#fff3d6;border-left:4px solid var(--sun);padding:10px 12px;color:var(--ink);margin:0 0 10px}
 .msg.warn:not([hidden]){display:block}
+
+nav.main a[href="/#tarifs"]{font-weight:700;text-decoration:underline;text-decoration-color:var(--accent,#f0b400);text-underline-offset:6px;text-decoration-thickness:3px}
