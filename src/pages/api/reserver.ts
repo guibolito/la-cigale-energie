@@ -18,12 +18,12 @@ export const POST: APIRoute = async ({ request }) => {
   const nom = v('nom', 100), tel = v('telephone', 30), email = v('email', 120), commune = v('commune', 100), adresse = v('adresse', 200), message = v('message', 1500);
   const date = v('date', 10), heure = v('heure', 5);
   const p = lirePanier(d);
-  if (!p || !nom || !/^[+0-9 .()-]{8,}$/.test(tel) || !commune || !d.consentement) return json({ ok: false, error: 'donnees' }, 422);
-  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ ok: false, error: 'donnees' }, 422);
+  if (!p || !nom || !/^[+0-9 .()-]{8,}$/.test(tel) || !commune || !d.consentement || !v('marque', 200) || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ ok: false, error: 'donnees' }, 422);
   if (!env.RESEND_API_KEY || !env.DEVIS_TO_EMAIL) return json({ ok: false, error: 'config' }, 500);
 
   const c = calcul(p);
-  const avecCreneau = /^\d{4}-\d{2}-\d{2}$/.test(date) && /^\d{2}:\d{2}$/.test(heure);
+  const marque = v('marque', 200);
+  const avecCreneau = !c.surDevis && /^\d{4}-\d{2}-\d{2}$/.test(date) && /^\d{2}:\d{2}$/.test(heure);
   const ref = Math.random().toString(36).slice(2, 7).toUpperCase();
   let s = 0, e = 0;
   if (avecCreneau) {
@@ -36,7 +36,7 @@ export const POST: APIRoute = async ({ request }) => {
   const quand = avecCreneau ? `${labelLong(date)} à ${heure.replace(':', 'h')}` : 'à convenir par téléphone';
   const rows: [string, string][] = [
     ['Créneau demandé', avecCreneau ? `${quand} (plage réservée ${fmtDuree(c.large)}, jusqu'à ${hmFmt(e).replace(':', 'h')})` : 'Aucun (rappeler le client pour fixer la date)'],
-    ['Nom', nom], ['Téléphone', tel], ['Email', email || '—'], ['Commune', commune], ['Adresse', adresse || '—'],
+    ['Nom', nom], ['Téléphone', tel], ['Email', email], ['Marque / modèle unités intérieures', marque], ['Commune', commune], ['Adresse', adresse || '—'],
     ['Formule', p.mode === 'year' ? 'Contrat annuel (−10 %)' : 'Nettoyage ponctuel'],
     ['Devis', c.lignes.map(([l, x]) => `${l} : ${x < 0 ? '− ' : ''}${Math.abs(x)} €`).join('\n')],
     ['Total estimé', `${c.prix} € TTC${c.aPartirDe ? ' (à partir de : gainable/cassette/console sur devis)' : ''}`],

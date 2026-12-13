@@ -11,6 +11,7 @@ export const POST: APIRoute = async ({ request }) => {
   const p = lirePanier(b);
   if (!p) return json({ ok: false }, 422);
   const c = calcul(p);
+  if (c.surDevis) return json({ ok: true, surDevis: true, prix: c.prix, jours: [] });
   const r = await creneaux(c.large);
   return json({ ok: true, prix: c.prix, dureeLabel: fmtDuree(c.large), journeeEntiere: r.journeeEntiere, tropLong: r.tropLong, agendaOk: r.agendaOk, jours: r.tropLong ? [] : r.jours });
 };

@@ -68,7 +68,7 @@ export function calcul(p: Panier) {
     lignes.push([PASSAGE2.nom + ' – à planifier plus tard', x]);
   }
   const large = Math.ceil((duree * MARGE + MARGE_FIXE) / 30) * 30;
-  return { prix, duree, large, lignes, aPartirDe: sp };
+  return { prix, duree, large, lignes, aPartirDe: sp, surDevis: sp || Math.max(ni, ne) > 5 };
 }
 
 export const fmtDuree = (m: number) => `${Math.floor(m / 60)} h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`;

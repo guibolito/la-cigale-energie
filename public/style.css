@@ -201,3 +201,5 @@ a[href^="tel"]{color:inherit}
  .ba figcaption{display:none}
  .strip .wrap>div{padding:14px 12px}.strip b{font-size:28px}
 }
+.msg.warn{background:#fff3d6;border-left:4px solid var(--sun);padding:10px 12px;color:var(--ink);margin:0 0 10px}
+.msg.warn:not([hidden]){display:block}
