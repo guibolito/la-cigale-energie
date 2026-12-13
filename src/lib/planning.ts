@@ -60,7 +60,7 @@ export function calcul(p: Panier) {
   if (p.mode === 'year') {
     const r = Math.round(prix * 0.1);
     prix -= r;
-    lignes.push(['Contrat annuel −10 %', -r]);
+    lignes.push(['Contrat 2 ans −10 %', -r]);
   }
   if (p.o.passage2 && base) {
     const x = Math.round(base * PASSAGE2.taux);

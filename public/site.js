@@ -17,10 +17,10 @@ function calc(){
  chk.forEach(function(x){var k=x.dataset.k;if(!x.checked)return;
   if(k==='anticorr'&&ne){opts[k]=true;var p=(+x.dataset.p)*ne;t+=p;L.push([x.dataset.n+' × '+ne,'+ '+p+' €']);parts.push('anticorrosion')}
   if(k==='passage2'&&base){opts[k]=true;p2=Math.round(base*0.6);L.push(['2e passage à l’automne (−40 %)','+ '+p2+' €']);parts.push('2e passage à l’automne')}});
- if(mode==='year'&&t){var r=Math.round(t*0.1);t-=r;L.push(['Contrat annuel −10 %','− '+r+' €']);parts.push('contrat annuel')}
+ if(mode==='year'&&t){var r=Math.round(t*0.1);t-=r;L.push(['Contrat 2 ans −10 %','− '+r+' €']);parts.push('contrat 2 ans')}
  t+=p2;
  total=t;var go=$('#calc-go'),note=$('#calc-note');if(go)go.textContent=surdevis?'Demander mon devis par téléphone →':'Choisir mon créneau →';if(note){note.hidden=!surdevis;note.textContent=q.spe>0?'Gainable, cassette ou console : uniquement sur devis. Pas de réservation en ligne, nous vous rappelons pour un rendez-vous téléphonique.':'Plus de 5 clims : uniquement sur devis. Pas de réservation en ligne, nous vous rappelons pour un rendez-vous téléphonique.'}
- tot.textContent=f(t);md.textContent=mode==='year'?'par an':'ponctuel';est.hidden=!sp;
+ tot.textContent=f(t);md.textContent=mode==='year'?'1er nettoyage':'ponctuel';est.hidden=!sp;
  lines.innerHTML='';L.forEach(function(l){var li=document.createElement('li');li.innerHTML='<span></span><span></span>';li.children[0].textContent=l[0];li.children[1].textContent=l[1];lines.appendChild(li)});
  recap=parts.join(' · ')+' — '+f(t)+' € TTC'+(sp?' (à partir de)':'');
  var g=$('#calc-go');if(g)g.disabled=!t;

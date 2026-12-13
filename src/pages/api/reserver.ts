@@ -40,7 +40,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
   const rows: [string, string][] = [
     ['Créneau demandé', avecCreneau ? `${quand} (plage réservée ${fmtDuree(c.large)}, jusqu'à ${hmFmt(e).replace(':', 'h')})` : 'Aucun (rappeler le client pour fixer la date)'],
     ['Nom', nom], ['Téléphone', tel], ['Email', email], ['Marque / modèle unités intérieures', marque], ['Commune', commune], ['Adresse', adresse || '—'],
-    ['Formule', p.mode === 'year' ? 'Contrat annuel (−10 %)' : 'Nettoyage ponctuel'],
+    ['Formule', p.mode === 'year' ? 'Contrat 2 ans (−10 % sur chaque nettoyage, à planifier : 2e passage l’an prochain)' : 'Nettoyage ponctuel'],
     ['Devis', c.lignes.map(([l, x]) => `${l} : ${x < 0 ? '− ' : ''}${Math.abs(x)} €`).join('\n')],
     ['Total estimé', `${c.prix} € TTC${c.aPartirDe ? ' (à partir de : gainable/cassette/console sur devis)' : ''}`],
     ['Message', message || '—'], ['Référence', ref],
