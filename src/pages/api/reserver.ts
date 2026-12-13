@@ -1,11 +1,13 @@
 // Enregistre une demande de réservation (devis + créneau) et prévient La Cigale par e-mail (Resend).
 import type { APIRoute } from 'astro';
 import { env as cfEnv } from 'cloudflare:workers';
+import { devisPdf } from '../../lib/devispdf';
 import { lirePanier, calcul, creneaux, fenetre, enregistrer, labelLong, fmtDuree, hmFmt, limiter } from '../../lib/planning';
 
 export const prerender = false;
 const json = (b: object, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+const b64b = (u: Uint8Array) => { let t = ''; for (let i = 0; i < u.length; i += 8192) t += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(t); };
 const b64 = (s: string) => { const u = new TextEncoder().encode(s); let t = ''; u.forEach((x) => (t += String.fromCharCode(x))); return btoa(t); };
 const icsDt = (d: string, m: number) => `${d.replace(/-/g, '')}T${String(Math.floor(m / 60)).padStart(2, '0')}${String(m % 60).padStart(2, '0')}00`;
 
@@ -57,6 +59,15 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
 <p style="color:#555;margin:6px 0">TVA non applicable, art. 293 B du CGI.</p>${clause}
 <p><b>Conditions.</b> Prix indicatifs selon l’installation et l’accès, confirmés avant l’intervention. Le rendez-vous est confirmé par téléphone. Règlement à l’issue de l’intervention, sur facture. Contrat conclu à distance : droit de rétractation de 14 jours, sauf prestation exécutée avant ce délai à votre demande.</p>
 <p>Bon pour accord : répondez « Bon pour accord » à ce message ou confirmez par téléphone. Merci de votre confiance.</p></div>`;
+  const conditions = 'Prix indicatifs selon l’installation et l’accès, confirmés avant l’intervention. Le rendez-vous est confirmé par téléphone. Règlement à l’issue de l’intervention, sur facture. Contrat conclu à distance : droit de rétractation de 14 jours, sauf prestation exécutée avant ce délai à votre demande.';
+  const clauseTxt = annuel ? `Vous vous engagez sur 2 nettoyages complets : celui-ci, puis un second à la même période l’an prochain, chacun à -10 % (prix du jour confirmé avant le passage). Aucun renouvellement automatique. Si vous arrêtez avant le second nettoyage, la remise du premier (${remise} €) est facturée.` : undefined;
+  let pdfAtt: { filename: string; content: string }[] = [];
+  try {
+    const bytes = await devisPdf({ numero, emis: jma(today), valide, siret: env.SIRET, nom, adresse: `${adresse ? adresse + ', ' : ''}${commune}`, tel, email, marque,
+      prestation: `Nettoyage complet de climatisation (${avecCreneau ? `intervention prévue le ${quand}, durée estimée ${fmtDuree(c.large)}` : 'date à convenir par téléphone'}).`,
+      lignes: c.lignes as [string, number][], total: c.prix, aPartirDe: !!c.aPartirDe, clause: clauseTxt, conditions });
+    pdfAtt = [{ filename: `Devis-${numero}.pdf`, content: b64b(bytes) }];
+  } catch (err) { console.error('PDF', err); }
   const aFaire = `<div style="font-family:Arial,sans-serif;font-size:14px;margin-bottom:22px;padding:12px;border:2px solid #f0b400;background:#fff8e1;max-width:640px"><b>À FAIRE (Nouvelle demande – ${esc(quand)})</b><ol style="margin:8px 0 0 18px;padding:0"><li>Appeler ${esc(nom)} au ${esc(tel)} pour confirmer${avecCreneau ? ' le créneau' : ' la date'}.</li>${avecCreneau ? '<li>Ouvrir la pièce jointe rdv-cigale.ics pour l’ajouter à l’agenda (sinon le créneau se libère seul au bout de 48 h).</li>' : ''}${annuel ? '<li>Contrat 2 ans : l’évènement « 2e nettoyage » est dans le fichier .ics, à replanifier l’an prochain.</li>' : ''}<li>Après l’intervention : établir la facture avec ton modèle de facture Word.</li></ol><p style="margin:8px 0 0">Référence ${ref}${message ? ' · Message du client : ' + esc(message) : ''}</p></div>`;
   const html = aFaire + devisHtml;
 
@@ -81,14 +92,14 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
 
   const from = env.DEVIS_FROM_EMAIL || 'La Cigale Énergie <onboarding@resend.dev>';
   const send = (body: object) => fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  const res = await send({ from, to: [env.DEVIS_TO_EMAIL], ...(email ? { reply_to: email } : {}), subject: `${avecCreneau ? 'Réservation' : 'Demande'} ${quand} – ${nom} – ${c.prix} €`, html, ...(avecCreneau ? { attachments: [{ filename: 'rdv-cigale.ics', content: b64(ics) }] } : {}) });
+  const res = await send({ from, to: [env.DEVIS_TO_EMAIL], ...(email ? { reply_to: email } : {}), subject: `${avecCreneau ? 'Réservation' : 'Demande'} ${quand} – ${nom} – ${c.prix} €`, html, attachments: [...(avecCreneau ? [{ filename: 'rdv-cigale.ics', content: b64(ics) }] : []), ...pdfAtt] });
   if (!res.ok) { console.error('Resend', res.status); return json({ ok: false, error: 'envoi' }, 502); }
 
   // Accusé de réception + devis au client (uniquement si un domaine d'envoi est configuré)
   if (email && env.DEVIS_FROM_EMAIL) {
     try {
       await send({ from, to: [email], reply_to: env.DEVIS_TO_EMAIL, subject: `Votre devis ${numero} – La Cigale Énergie`,
-        html: `<p style="font-family:Arial,sans-serif;font-size:14px">Bonjour ${esc(nom)},<br><br>Votre demande est bien <b>prise en compte</b>${avecCreneau ? ` pour le <b>${esc(quand)}</b>` : ''}. Nous vous appelons très vite pour confirmer${avecCreneau ? ' le créneau' : ' la date'}. Voici votre devis :</p>${devisHtml}<p style="font-family:Arial,sans-serif;font-size:14px">La Cigale Énergie · 06 99 05 88 34</p>` });
+        html: `<p style="font-family:Arial,sans-serif;font-size:14px">Bonjour ${esc(nom)},<br><br>Votre demande est bien <b>prise en compte</b>${avecCreneau ? ` pour le <b>${esc(quand)}</b>` : ''}. Nous vous appelons très vite pour confirmer${avecCreneau ? ' le créneau' : ' la date'}. Voici votre devis :</p>${devisHtml}<p style="font-family:Arial,sans-serif;font-size:14px">Vous retrouvez aussi ce devis en PDF en pièce jointe.<br>La Cigale Énergie · 06 99 05 88 34</p>`, ...(pdfAtt.length ? { attachments: pdfAtt } : {}) });
     } catch {}
   }
   return json({ ok: true, ref, quand, total: c.prix });
