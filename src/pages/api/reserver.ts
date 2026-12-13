@@ -37,29 +37,58 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     await enregistrer(date, s, e, ref);
   }
   const quand = avecCreneau ? `${labelLong(date)} à ${heure.replace(':', 'h')}` : 'à convenir par téléphone';
-  const rows: [string, string][] = [
-    ['Créneau demandé', avecCreneau ? `${quand} (plage réservée ${fmtDuree(c.large)}, jusqu'à ${hmFmt(e).replace(':', 'h')})` : 'Aucun (rappeler le client pour fixer la date)'],
-    ['Nom', nom], ['Téléphone', tel], ['Email', email], ['Marque / modèle unités intérieures', marque], ['Commune', commune], ['Adresse', adresse || '—'],
-    ['Formule', p.mode === 'year' ? 'Contrat 2 ans (−10 % sur chaque nettoyage, à planifier : 2e passage l’an prochain)' : 'Nettoyage ponctuel'],
-    ['Devis', c.lignes.map(([l, x]) => `${l} : ${x < 0 ? '− ' : ''}${Math.abs(x)} €`).join('\n')],
-    ['Total estimé', `${c.prix} € TTC${c.aPartirDe ? ' (à partir de : gainable/cassette/console sur devis)' : ''}`],
-    ['Message', message || '—'], ['Référence', ref],
-  ];
-  const html = `<h2>Nouvelle demande – ${esc(quand)}</h2><p>À confirmer par téléphone avec le client.${avecCreneau ? ' Le créneau est bloqué sur le site.' : ''}</p><table cellpadding="6">${rows.map(([k, x]) => `<tr><td valign="top"><b>${k}</b></td><td>${esc(x).replace(/\n/g, '<br>')}</td></tr>`).join('')}</table>`;
-  const ics = !avecCreneau ? '' : ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//La Cigale Energie//FR', 'BEGIN:VEVENT', `UID:${ref}@lacigaleenergie.fr`, `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d{3}/g, '')}`,
-    `DTSTART;TZID=Europe/Paris:${icsDt(date, s)}`, `DTEND;TZID=Europe/Paris:${icsDt(date, e)}`, `SUMMARY:Nettoyage clim – ${nom} (${commune}) – ${c.prix} €`,
-    `DESCRIPTION:${(c.lignes.map(([l]) => l).join(' / ') + ' | Tél ' + tel).replace(/[,;\n]/g, ' ')}`, `LOCATION:${(adresse + ' ' + commune).replace(/[,;\n]/g, ' ').trim()}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const annuel = p.mode === 'year';
+  const remise = Math.abs(c.lignes.filter(([l]) => /^Contrat 2 ans/.test(l)).reduce((t, [, x]) => t + x, 0));
+  const today = new Date().toISOString().slice(0, 10);
+  const numero = `D-${today.replace(/-/g, '')}-${ref}`;
+  const valide = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10).split('-').reverse().join('/');
+  const jma = (x: string) => x.split('-').reverse().join('/');
+  const siret = env.SIRET ? `SIRET ${esc(env.SIRET)}` : '';
+  const lignesHtml = c.lignes.map(([l, x]) => `<tr><td style="padding:6px 8px;border-bottom:1px solid #ddd">${esc(l)}</td><td align="right" style="padding:6px 8px;border-bottom:1px solid #ddd">${x < 0 ? '− ' : ''}${Math.abs(x)} €</td></tr>`).join('');
+  const clause = annuel
+    ? `<p><b>Contrat 2 ans.</b> Vous vous engagez sur 2 nettoyages complets : celui-ci, puis un second à la même période l’an prochain, chacun à −10 % (prix du jour confirmé avant le passage). Aucun renouvellement automatique. Si vous arrêtez avant le second nettoyage, la remise du premier (${remise} €) est facturée.</p>`
+    : '';
+  const devisHtml = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#222;max-width:640px">
+<h2 style="margin:0 0 4px">DEVIS n° ${numero}</h2><p style="margin:0 0 14px;color:#555">Émis le ${jma(today)} · valable jusqu’au ${valide}</p>
+<p style="margin:0 0 14px"><b>La Cigale Énergie</b> – nettoyage et entretien de climatisation<br>${siret ? siret + '<br>' : ''}Tél. 06 99 05 88 34 · lacigale.energie@gmail.com<br>TVA non applicable, art. 293 B du CGI</p>
+<p style="margin:0 0 14px"><b>Client :</b> ${esc(nom)}<br>${esc(adresse || '')}${adresse ? ', ' : ''}${esc(commune)}<br>${esc(tel)} · ${esc(email)}<br>Unités intérieures : ${esc(marque)}</p>
+<p style="margin:0 0 6px"><b>Prestation :</b> nettoyage complet de climatisation (${avecCreneau ? `intervention prévue le ${esc(quand)}, durée estimée ${fmtDuree(c.large)}` : 'date à convenir par téléphone'}).</p>
+<table cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;margin:6px 0">${lignesHtml}<tr><td style="padding:8px"><b>Total TTC${c.aPartirDe ? ' (à partir de)' : ''}</b></td><td align="right" style="padding:8px"><b>${c.prix} €</b></td></tr></table>
+<p style="color:#555;margin:6px 0">TVA non applicable, art. 293 B du CGI.</p>${clause}
+<p><b>Conditions.</b> Prix indicatifs selon l’installation et l’accès, confirmés avant l’intervention. Le rendez-vous est confirmé par téléphone. Règlement à l’issue de l’intervention, sur facture. Contrat conclu à distance : droit de rétractation de 14 jours, sauf prestation exécutée avant ce délai à votre demande.</p>
+<p>Bon pour accord : répondez « Bon pour accord » à ce message ou confirmez par téléphone. Merci de votre confiance.</p></div>`;
+  const aFaire = `<div style="font-family:Arial,sans-serif;font-size:14px;margin-bottom:22px;padding:12px;border:2px solid #f0b400;background:#fff8e1;max-width:640px"><b>À FAIRE (Nouvelle demande – ${esc(quand)})</b><ol style="margin:8px 0 0 18px;padding:0"><li>Appeler ${esc(nom)} au ${esc(tel)} pour confirmer${avecCreneau ? ' le créneau' : ' la date'}.</li>${avecCreneau ? '<li>Ouvrir la pièce jointe rdv-cigale.ics pour l’ajouter à l’agenda (sinon le créneau se libère seul au bout de 48 h).</li>' : ''}${annuel ? '<li>Contrat 2 ans : l’évènement « 2e nettoyage » est dans le fichier .ics, à replanifier l’an prochain.</li>' : ''}<li>Après l’intervention : établir la facture avec ton modèle de facture Word.</li></ol><p style="margin:8px 0 0">Référence ${ref}${message ? ' · Message du client : ' + esc(message) : ''}</p></div>`;
+  const html = aFaire + devisHtml;
+
+  const fold = (l: string) => l.replace(/(.{1,60})/g, '$1\r\n ').replace(/\r\n $/, '');
+  const T = (x: string) => x.replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  const stamp = new Date().toISOString().replace(/[-:]|\.\d{3}/g, '');
+  const lignesTxt = c.lignes.map(([l, x]) => `- ${l} : ${x < 0 ? '−' : ''}${Math.abs(x)} €`).join('\n');
+  const desc = [`DEVIS ${numero} – ${c.prix} € TTC${c.aPartirDe ? ' (à partir de)' : ''}`, 'TVA non applicable, art. 293 B du CGI', '', lignesTxt, '',
+    `Client : ${nom}`, `Tél : ${tel}`, `Email : ${email}`, `Unités intérieures : ${marque}`, `Adresse : ${adresse ? adresse + ', ' : ''}${commune}`,
+    `Durée prévue : ${fmtDuree(c.large)}`, annuel ? `Contrat 2 ans : −10 % sur chaque nettoyage, 2e passage à planifier l’an prochain. Remise du 1er (${remise} €) facturée si arrêt avant le 2e.` : 'Nettoyage ponctuel.',
+    message ? `Message : ${message}` : '', '', 'À faire : confirmer par téléphone, facturer après intervention.', `Réf. ${ref}`].filter((x, i, a) => x !== '' || a[i - 1] !== '').join('\n');
+  const events: string[] = [];
+  if (avecCreneau) events.push(['BEGIN:VEVENT', `UID:${ref}@lacigaleenergie.fr`, `DTSTAMP:${stamp}`, `DTSTART;TZID=Europe/Paris:${icsDt(date, s)}`, `DTEND;TZID=Europe/Paris:${icsDt(date, e)}`,
+    `SUMMARY:${T(`Nettoyage clim – ${nom} (${commune}) – ${c.prix} €`)}`, `DESCRIPTION:${T(desc)}`, `LOCATION:${T((adresse + ' ' + commune).trim())}`, 'END:VEVENT'].map(fold).join('\r\n'));
+  if (annuel && avecCreneau) {
+    const nx = new Date(date + 'T00:00:00Z'); nx.setUTCFullYear(nx.getUTCFullYear() + 1); const nx2 = new Date(nx.getTime() + 864e5);
+    const ymd = (z: Date) => z.toISOString().slice(0, 10).replace(/-/g, '');
+    events.push(['BEGIN:VEVENT', `UID:${ref}-2@lacigaleenergie.fr`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${ymd(nx)}`, `DTEND;VALUE=DATE:${ymd(nx2)}`,
+      `SUMMARY:${T(`2e nettoyage (contrat 2 ans) – ${nom} (${commune})`)}`, `DESCRIPTION:${T(`Contrat 2 ans de ${nom}, ${tel}. Appeler pour fixer le 2e nettoyage complet (−10 %) à la même période. ${marque}. Réf. ${ref}.`)}`, 'END:VEVENT'].map(fold).join('\r\n'));
+  }
+  const ics = events.length ? ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//La Cigale Energie//FR', ...events, 'END:VCALENDAR'].join('\r\n') : '';
 
   const from = env.DEVIS_FROM_EMAIL || 'La Cigale Énergie <onboarding@resend.dev>';
   const send = (body: object) => fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const res = await send({ from, to: [env.DEVIS_TO_EMAIL], ...(email ? { reply_to: email } : {}), subject: `${avecCreneau ? 'Réservation' : 'Demande'} ${quand} – ${nom} – ${c.prix} €`, html, ...(avecCreneau ? { attachments: [{ filename: 'rdv-cigale.ics', content: b64(ics) }] } : {}) });
   if (!res.ok) { console.error('Resend', res.status); return json({ ok: false, error: 'envoi' }, 502); }
 
-  // Accusé de réception au client (uniquement si un domaine d'envoi est configuré)
+  // Accusé de réception + devis au client (uniquement si un domaine d'envoi est configuré)
   if (email && env.DEVIS_FROM_EMAIL) {
     try {
-      await send({ from, to: [email], reply_to: env.DEVIS_TO_EMAIL, subject: 'Votre demande est prise en compte – La Cigale Énergie',
-        html: `<p>Bonjour ${esc(nom)},</p><p>Votre demande de nettoyage de climatisation est bien prise en compte${avecCreneau ? ` pour le <b>${esc(quand)}</b>` : ''} (${c.prix} € TTC, TVA non applicable art. 293 B du CGI).</p><p>Nous vous appelons pour confirmer${avecCreneau ? ' le créneau' : ' la date'}. Référence : ${ref}.</p><p>La Cigale Énergie · 06 99 05 88 34</p>` });
+      await send({ from, to: [email], reply_to: env.DEVIS_TO_EMAIL, subject: `Votre devis ${numero} – La Cigale Énergie`,
+        html: `<p style="font-family:Arial,sans-serif;font-size:14px">Bonjour ${esc(nom)},<br><br>Votre demande est bien <b>prise en compte</b>${avecCreneau ? ` pour le <b>${esc(quand)}</b>` : ''}. Nous vous appelons très vite pour confirmer${avecCreneau ? ' le créneau' : ' la date'}. Voici votre devis :</p>${devisHtml}<p style="font-family:Arial,sans-serif;font-size:14px">La Cigale Énergie · 06 99 05 88 34</p>` });
     } catch {}
   }
   return json({ ok: true, ref, quand, total: c.prix });
