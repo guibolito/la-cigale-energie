@@ -105,6 +105,18 @@ export async function devisPdf(d: DevisData): Promise<Uint8Array> {
     y += h ? 0.8 : 1.6;
   }
 
+  // Formulaire de rétractation (contrat conclu à distance, comme dans l'appli)
+  page = pdf.addPage([595.28, 841.89]); y = 20;
+  txt('FORMULAIRE DE RÉTRACTATION', M, y, 13, bold, INK); y += 9;
+  const fr = [
+    `À retourner dans un délai de 14 jours à compter de la conclusion du contrat (devis ${d.numero}) à :`,
+    `La Cigale Énergie - Hyères (Var) - lacigale.energie@gmail.com`, '',
+    'Je vous notifie par la présente ma rétractation du contrat portant sur :', '.....................................................................', '',
+    `Date de la commande : ${d.emis}`, `Nom du client : ${d.nom}`, `Adresse : ${d.adresse}`, '',
+    'Date : ...........................', 'Signature du client :',
+  ];
+  for (const l of fr) { txt(l, M, y, 9.5, reg, TXT); y += 6; }
+
   // pied de page
   const pages = pdf.getPages();
   pages.forEach((p, i) => {
